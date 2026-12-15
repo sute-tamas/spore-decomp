@@ -15,6 +15,7 @@ using SP::cVarListSerializer;
 #include "eastl/map.h"
 #include "SP/GonzagoSystems.h"
 #include "SP/Accessor.h"
+#include "EA/Trace/LogReporterVector.h"
 struct VObj3;
 struct VSink;
 bool FUN_00b6fa00(VSink*, VObj3**);  // 0x00b6fa00
@@ -103,14 +104,19 @@ typedef SP::cIObjectDatabaseOStream ISerializer;
 struct HashOps {
     void DoFreeNodes(void** bucket, unsigned count);                                 // 0x00961d60
 };
-struct WString16 {
-    wchar_t* mpBegin;    // +0
-    wchar_t* mpEnd;      // +4
-    wchar_t* mpCapacity; // +8
-    void CopyCtor(const WString16& o);        // 0x0056e2d0
+namespace eastl {
+class allocator_s0056_df80;
+template<class T, class A> class basic_string_s0056_df80 {
+public:
+    T* mpBegin; T* mpEnd; T* mpCapacity;
+    struct { const char* mpName; } mAllocator;
+    basic_string_s0056_df80() {}
+    basic_string_s0056_df80(const basic_string_s0056_df80& o);  // 0x0056e2d0
 };
+}
+typedef eastl::basic_string_s0056_df80<wchar_t, eastl::allocator_s0056_df80> WString16;
 WString16* __cdecl ConvertToString16(WString16* out, const char* s, int n);  // 0x0093c5a0
-char __cdecl FUN_00ac8050(void* obj, int zero, void* triple);                // 0x00ac8050// vtable used by 0x00b70410 for the "set/compare name" object.
+// vtable used by 0x00b70410 for the "set/compare name" object.
 struct NameObj {
     virtual void SetName(const wchar_t* s);   // slot 0
     virtual void GetName(const wchar_t* s);   // slot 1
@@ -119,9 +125,6 @@ extern "C" void __cdecl FUN_00ae2ed0(void* ser, void* out) throw(...);     // 0x
 extern "C" void __cdecl FUN_00ae2e40(void* ser, void* node) throw(...);    // 0x00ae2e40  write triple to stream
 struct VecOps {
     void __thiscall DoInsertValue(void* pos, void* pValue);                          // 0x00aea5d0  vector push_back grow, ret 8
-};
-struct VecOps2 {
-    void __thiscall EraseRange(void* first, void* last);                             // 0x00e25bd0 (this = &vec)
 };
 struct StrategyCallee {
 };
@@ -134,9 +137,6 @@ virtual void v4();
 virtual void v5();
 virtual void v6();
                        virtual void Send(unsigned a, int b, int c, int d); }; // slot 6 (+0x18)
-struct NounMgr {
-    void* __thiscall CreateNoun(unsigned type);   // 0x00b20c60
-};
 struct SimTicker_s00b6_f4f0 { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
 virtual void v4();
 virtual void v5();
@@ -240,7 +240,6 @@ struct SimTicker {
   virtual void v19();
   virtual void Notify(void* who);  // +0x50
 };
-SimTicker* GetSimTicker();  // @ 0xb3d330
 struct cColorSet {
   virtual ~cColorSet();
   unsigned int mKey;   // +4
@@ -386,7 +385,7 @@ namespace Simulator {
 extern "C" bool FUN_00aca730(ISerializerWriteStream* pStream, void* pData) throw(...);     // 0x00aca730
 }
 namespace Simulator {
-bool Valid_00b6f860();                                                 // 0x00b6f860
+bool Valid_00b6f860(unsigned a, ARCObj** vec);                         // 0x00b6f860
 }
 namespace Simulator {
 extern "C" bool FUN_00c6c390(void* pData, const char* pName, int depth) throw(...);        // 0x00c6c390
@@ -421,7 +420,7 @@ namespace Simulator {
 extern "C" bool FUN_00bca960(ISerializerWriteStream* pStream, void* pData) throw(...);     // 0x00bca960
 }
 namespace Simulator {
-bool Valid_00b6f550();                                                 // 0x00b6f550
+bool Valid_00b6f550(unsigned a, IRefLite** p);                         // 0x00b6f550
 }
 namespace Simulator {
 extern "C" bool FUN_00b6fa30(ISerializerReadStream* pStream, void* pData) throw(...);       // 0x00b6fa30
@@ -434,7 +433,7 @@ extern Attribute sMissionAttributes[5];    // 0x0156b198  creature / species mis
 // @ 0x00b6f4c0
 void __thiscall MissionMgr::NotifyTicker()
 {
-  GetSimTicker()->Notify(this);
+  ((SimTicker*)SP::SimTicker())->Notify(this);
 }
 
 // @ 0x00b6f4f0
@@ -456,10 +455,12 @@ extern "C" ARCObj* __cdecl FUN_00b6f4f0(ARCObj* first, ARCObj* last, ARCObj* des
 }
 
 // @ 0x00b6f550
-extern "C" bool __cdecl FUN_00b6f550(unsigned a, IRefLite** p) throw(...)
+namespace Simulator {
+bool Valid_00b6f550(unsigned a, IRefLite** p)
 {
     if (*p) (*p)->Notify(a);
     return true;
+}
 }
 
 // @ 0x00b6f570
@@ -584,12 +585,14 @@ void __thiscall MMgr::ClearCard(void* p)
 }
 
 // @ 0x00b6f860
-extern "C" bool __cdecl FUN_00b6f860(unsigned a, ARCObj** vec) throw(...)
+namespace Simulator {
+bool Valid_00b6f860(unsigned a, ARCObj** vec)
 {
     ARCObj* last = vec[1];
     for (ARCObj* p = vec[0]; p != last; p++)
         if (p->p) p->p->Notify(a);
     return true;
+}
 }
 
 // @ 0x00b6f890
@@ -659,8 +662,11 @@ int __thiscall StratMapErase::Erase(unsigned* key)
 }
 
 // @ 0x00b6fb20
-extern "C" void __cdecl FUN_00b6fb20(ISerializer* s, HashUIntARC* map) throw(...)
+namespace Simulator {
+bool Read_00b6fb20(ISerializerReadStream* pStream, void* pData)
 {
+    ISerializer* s = (ISerializer*)pStream;
+    HashUIntARC* map = (HashUIntARC*)pData;
     ((HashOps*)map)->DoFreeNodes((void**)map->mpBucket, map->mnBucketCount);
     map->mnElementCount = 0;
     unsigned count = 0;
@@ -693,11 +699,16 @@ extern "C" void __cdecl FUN_00b6fb20(ISerializer* s, HashUIntARC* map) throw(...
         if (obj) obj->Release();
     }
     s->EndItem();
+    return true;
+}
 }
 
 // @ 0x00b6fc90
-extern "C" void __cdecl FUN_00b6fc90(ISerializer* s, HashUIntARC* map) throw(...)
+namespace Simulator {
+bool Write_00b6fc90(ISerializerWriteStream* pStream, void* pData)
 {
+    ISerializer* s = (ISerializer*)pStream;
+    HashUIntARC* map = (HashUIntARC*)pData;
     unsigned count = map->mnElementCount;
     WriteUint32(s->GetStreamHolder()->GetStream(), &count, 1, 0);
     NodeUIntARC** bucket = map->mpBucket;
@@ -723,6 +734,8 @@ extern "C" void __cdecl FUN_00b6fc90(ISerializer* s, HashUIntARC* map) throw(...
         if (!node) do { ++bucket; node = bucket[0]; } while (!node);
     }
     s->EndItem();
+    return true;
+}
 }
 
 
@@ -817,8 +830,11 @@ IRefLite** __thiscall HashUIntARC::Lookup(unsigned* key)
 }
 
 // @ 0x00b6ffa0
-extern "C" void __cdecl FUN_00b6ffa0(ISerializer* s, HashTripleARC* map) throw(...)
+namespace Simulator {
+bool Write_00b6ffa0(ISerializerWriteStream* pStream, void* pData)
 {
+    ISerializer* s = (ISerializer*)pStream;
+    HashTripleARC* map = (HashTripleARC*)pData;
     unsigned count = map->mnElementCount;
     IStreamHandle* stream = s->GetStreamHolder()->GetStream();
     WriteUint32(stream, &count, 1, 0);
@@ -833,6 +849,8 @@ extern "C" void __cdecl FUN_00b6ffa0(ISerializer* s, HashTripleARC* map) throw(.
         }
     }
     s->EndItem();
+    return true;
+}
 }
 
 // @ 0x00b70070
@@ -840,7 +858,9 @@ void __thiscall MissionMgr::Shutdown()
 {
     SimTicker_s00b6_f4f0* ticker = (SimTicker_s00b6_f4f0*)SP::SimTicker();
     ticker->RemoveTicker(this);
-    ((VecOps2*)&mObjectsBegin)->EraseRange(mObjectsBegin, mObjectsEnd);
+    ((eastl::vector<EA::AutoRefCount<EA::Trace::ILogReporter>, eastl::sp_vector_allocator>*)&mObjectsBegin)->erase(
+        (EA::AutoRefCount<EA::Trace::ILogReporter>*)mObjectsBegin,
+        (EA::AutoRefCount<EA::Trace::ILogReporter>*)mObjectsEnd);
     HashUIntARC* sm = &mStrategyMap;
     ((HashOps*)sm)->DoFreeNodes((void**)sm->mpBucket, sm->mnBucketCount);
     sm->mnElementCount = 0;
@@ -874,17 +894,22 @@ void __thiscall MissionMgr::OnStrategyGone(unsigned id)
         IRefLite* skip = 0;
         FUN_00b6f4f0((ARCObj*)p + 1, (ARCObj*)end, (ARCObj*)p, &skip);
     }
-    ((VecOps2*)&mObjectsBegin)->EraseRange(p, end);
+    ((eastl::vector<EA::AutoRefCount<EA::Trace::ILogReporter>, eastl::sp_vector_allocator>*)&mObjectsBegin)->erase(
+        (EA::AutoRefCount<EA::Trace::ILogReporter>*)p,
+        (EA::AutoRefCount<EA::Trace::ILogReporter>*)end);
     unsigned key = (unsigned)((char*)nounObj + 0x78);
     ((StratMapErase*)&mStrategyMap)->Erase(&key);
-    NounMgr* nm = (NounMgr*)SP::NounManager();
-    ((SP::cGameNounManager*)nm)->RemoveNoun((SP::cGameData*)nounObj);
+    SP::cGameNounManager* nm = (SP::cGameNounManager*)SP::NounManager();
+    nm->RemoveNoun((SP::cGameData*)nounObj);
     this->g28(0);
 }
 
 // @ 0x00b70290
-extern "C" void __cdecl FUN_00b70290(ISerializer* s, HashTripleARC* map) throw(...)
+namespace Simulator {
+bool Read_00b70290(ISerializerReadStream* pStream, void* pData)
 {
+    ISerializer* s = (ISerializer*)pStream;
+    HashTripleARC* map = (HashTripleARC*)pData;
     ((TriOps*)map)->FreeNodes((void**)map->mpBucket, map->mnBucketCount);
     map->mnElementCount = 0;
     unsigned count = 0;
@@ -908,21 +933,24 @@ extern "C" void __cdecl FUN_00b70290(ISerializer* s, HashTripleARC* map) throw(.
         if (obj) obj->Release();
     }
     s->EndItem();
+    return true;
+}
 }
 
 // @ 0x00b70410
-extern "C" bool __cdecl FUN_00b70410(void* nameObj, unsigned name, HashTripleARC* map) throw(...)
+namespace Simulator {
+bool ToXml_00b70410(void* nameObj, const char* name, int depth)
 {
+    HashTripleARC* map = (HashTripleARC*)depth;
     bool result = true;
     if (map->mnElementCount != 0) {
         WString16 ws;
         ws.mpBegin = 0; ws.mpEnd = 0; ws.mpCapacity = 0;
         if (name)
-            ConvertToString16(&ws, (const char*)name, -1);
+            ConvertToString16(&ws, name, -1);
         else
             ((cWString*)&ws)->RangeInitialize(0);
-        WString16 copy;
-        copy.CopyCtor(ws);
+        WString16 copy(ws);
         if ((ws.mpCapacity - ws.mpBegin) > 1 && ws.mpBegin) operator delete[](ws.mpBegin);
 
         ((NameObj*)nameObj)->SetName(copy.mpBegin ? copy.mpBegin : L"");
@@ -939,7 +967,7 @@ extern "C" bool __cdecl FUN_00b70410(void* nameObj, unsigned name, HashTripleARC
             if (!result) {
                 result = false;
             } else {
-                result = FUN_00ac8050(nameObj, 0, (char*)node + 0xc) != 0;
+                result = Simulator::ToXmlObjectPtr(nameObj, 0, (int)((char*)node + 0xc)) != 0;
             }
             node = node->next;
             while (!node) { ++bucket; node = *bucket; }
@@ -948,6 +976,7 @@ extern "C" bool __cdecl FUN_00b70410(void* nameObj, unsigned name, HashTripleARC
         if ((copy.mpCapacity - copy.mpBegin) > 1 && copy.mpBegin) operator delete[](copy.mpBegin);
     }
     return result;
+}
 }
 
 // @ 0x00b705a0
@@ -988,8 +1017,8 @@ IRefLite* __thiscall MissionMgr::AddTutorialMission(unsigned key)
         *(IRefLite**)((char*)it.node + 4) != 0)
         return 0;
 
-    NounMgr* nm = (NounMgr*)SP::NounManager();
-    IRefLite* noun = (IRefLite*)nm->CreateNoun(0x34066dba);
+    SP::cGameNounManager* nm = (SP::cGameNounManager*)SP::NounManager();
+    IRefLite* noun = (IRefLite*)nm->CreateNoun((EA::COM::ClassId)0x34066dba);
     ((Mission*)noun)->FUN_00c2fd20(key);
     if (noun) noun->AddRef();
 
@@ -1022,7 +1051,7 @@ void InitMissionAttributes()
 {
     {
         Attribute a("mCreatureMissionList", 0x940fd9b5, 0x14, Read_00b701b0, FUN_00aca730,
-                    (void (__cdecl*)(const string8_s0132_0f20&, void*))&NoOp, (void (__cdecl*)(char*, void*))&ClearBuffer, Valid_00b6f860, FUN_00c6c390);
+                    (void (__cdecl*)(const string8_s0132_0f20&, void*))&NoOp, (void (__cdecl*)(char*, void*))&ClearBuffer, (ValidateFunction_t)Valid_00b6f860, FUN_00c6c390);
         sMissionAttributes[0] = a;
     }
     {
@@ -1037,12 +1066,12 @@ void InitMissionAttributes()
     }
     {
         Attribute a("mpDisplayedSpeciesMission", 0xb40fd9ab, 0x68, (bool (__cdecl*)(ISerializerReadStream*, void*))&FUN_00b6fa00, FUN_00bca960,
-                    (void (__cdecl*)(const string8_s0132_0f20&, void*))&NoOp, (void (__cdecl*)(char*, void*))&ClearBuffer, Valid_00b6f550, Simulator::ToXmlObjectPtr);
+                    (void (__cdecl*)(const string8_s0132_0f20&, void*))&NoOp, (void (__cdecl*)(char*, void*))&ClearBuffer, (ValidateFunction_t)Valid_00b6f550, Simulator::ToXmlObjectPtr);
         sMissionAttributes[3] = a;
     }
     {
         Attribute a("mpDisplayedTutorialMission", 0xb40fd9ac, 0x6c, FUN_00b6fa30, FUN_00bca960,
-                    (void (__cdecl*)(const string8_s0132_0f20&, void*))&NoOp, (void (__cdecl*)(char*, void*))&ClearBuffer, Valid_00b6f550, Simulator::ToXmlObjectPtr);
+                    (void (__cdecl*)(const string8_s0132_0f20&, void*))&NoOp, (void (__cdecl*)(char*, void*))&ClearBuffer, (ValidateFunction_t)Valid_00b6f550, Simulator::ToXmlObjectPtr);
         sMissionAttributes[4] = a;
     }
 }

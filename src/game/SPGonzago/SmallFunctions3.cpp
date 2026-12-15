@@ -224,7 +224,12 @@ extern "C" void FUN_00b363b0(int* first, int* last, P_00b363b0 pred) throw(...) 
 // @ 0x00b6fdf0
 struct iface_00b6fdf0 { virtual void v0(); virtual void rel(); };
 struct node_00b6fdf0 { unsigned int pad[3]; iface_00b6fdf0* mpObj; node_00b6fdf0* mpNext; };
-void __stdcall FUN_00b6fdf0(node_00b6fdf0** p, size_t n) {
+struct TriOps {
+    void __thiscall FreeNodes(void** bucket, unsigned count);
+};
+void __thiscall TriOps::FreeNodes(void** bucket, unsigned count) {
+    node_00b6fdf0** p = (node_00b6fdf0**)bucket;
+    size_t n = count;
     for (size_t i = 0; i < n; ++i) {
         node_00b6fdf0* pNode = p[i];
         while (pNode) {

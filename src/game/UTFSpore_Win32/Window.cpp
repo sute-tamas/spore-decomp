@@ -1480,9 +1480,13 @@ void operator delete[](void*);  // 0x00f47380
 // @ 0x00961d60
 struct iface_00961d60 { virtual void v0(); virtual void Release(); };
 struct node_00961d60 { unsigned pad; iface_00961d60* mpObj; node_00961d60* mpNext; };
-void __stdcall FUN_00961d60(node_00961d60** ppBuckets, unsigned nBuckets)
+struct HashOps {
+    void __thiscall DoFreeNodes(void** bucket, unsigned count);
+};
+void __thiscall HashOps::DoFreeNodes(void** bucket, unsigned count)
 {
-    for (unsigned i = 0; i < nBuckets; ++i) {
+    node_00961d60** ppBuckets = (node_00961d60**)bucket;
+    for (unsigned i = 0; i < count; ++i) {
         node_00961d60* pNode = ppBuckets[i];
         while (pNode) {
             node_00961d60* pCur = pNode;

@@ -19,7 +19,7 @@
 ../src/game/SPGonzago/SmallFunctions3.cpp  ?FUN_00b0d0d0@@YAPAPAUS_00b0d0d0@@PAPAU1@00@Z  00b0d0d0  /O2 /MD /Gy /EHsc /TP /Isrc/game/include
 ../src/game/SPGonzago/SmallFunctions3.cpp  ?FUN_00b21060@@YAPAUS00b21060@@PAU1@HH@Z  00b21060  /O2 /MD /Gy /EHsc /TP /Isrc/game/include
 ../src/game/SPGonzago/SmallFunctions3.cpp  _FUN_00b363b0  00b363b0  /O2 /MD /Gy /EHsc /TP /Isrc/game/include
-../src/game/SPGonzago/SmallFunctions3.cpp  ?FUN_00b6fdf0@@YGXPAPAUnode_00b6fdf0@@I@Z  00b6fdf0  /O2 /MD /Gy /EHsc /TP /GR- /Isrc/game/include
+../src/game/SPGonzago/SmallFunctions3.cpp  ?FreeNodes@TriOps@@QAEXPAPAXI@Z  00b6fdf0  /O2 /MD /Gy /EHsc /TP /GR- /Isrc/game/include
 ../src/game/SPGonzago/SmallFunctions3.cpp  ?FUN_00b73070@@YGXPAPAUnode_00b73070@@I@Z  00b73070  /O2 /MD /Gy /EHsc /TP /GR- /Isrc/game/include
 ../src/game/SPGonzago/SmallFunctions3.cpp  _FUN_00b8db30  00b8db30  /O2 /MD /Gy /EHsc /TP /Isrc/game/include
 ../src/game/SPGonzago/SmallFunctions3.cpp  _FUN_00b8db50  00b8db50  /O2 /MD /Gy /EHsc /TP /Isrc/game/include
