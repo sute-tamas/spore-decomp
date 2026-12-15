@@ -3,9 +3,17 @@ extern "C" unsigned char g_0141b5e4[];
 struct C_0083cad0 { int FUN_0083cad0(unsigned int, unsigned int); };
 extern "C" int __cdecl FUN_00f47380(...);
 
+namespace EA {
+namespace ArgScript {
+class cBlockCommandBase {
+public:
+    ~cBlockCommandBase();
+};
+
 // @ 0x0083cd90
-extern "C" void __fastcall FUN_0083cd90(char* self, int edx_unused)
+cBlockCommandBase::~cBlockCommandBase()
 {
+    char* self = (char*)this;
     int t1002;
     int t1003;
     int t1004;
@@ -22,5 +30,6 @@ extern "C" void __fastcall FUN_0083cd90(char* self, int edx_unused)
         t1009 = (int)(*(int*)((char*)(t1002) + 4));
         FUN_00f47380((unsigned int)(t1009));
     }
-    return;
 }
+}  // namespace ArgScript
+}  // namespace EA

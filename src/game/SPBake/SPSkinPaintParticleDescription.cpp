@@ -17,7 +17,10 @@
 #include "EA/Audio/Allocator.h"
 #include "EA/AutoRefCount.h"
 #include "EA/IO/IStream.h"
+#include "EA/IO/StreamAdapter.h"
 #include "EA/Swarm/cIEffectsManager.h"
+#include "SP/EastlStandIns.h"
+#include "SP/SPEditorManipulationUtilities.h"
 #include "eastl/allocator.h"
 #include "eastl/string.h"
 #include "eastl/vector.h"
@@ -33,13 +36,6 @@ namespace Swarm {
 struct cEffectsParser_s00a6_dfc0 {  // defined in Swarm/EffectsParser.cpp
     int GetInheritedA(int, int, void*);  // 0x00a6f090
 }; } }
-namespace EA { namespace IO { bool ReadInt32(EA::IO::IStream*, int*, unsigned int, int); } }  // 0x0093a780
-namespace EA { namespace IO { class IStream; } }
-namespace EA { namespace IO { bool ReadUint16(::EA::IO::IStream*, unsigned short*, unsigned int, int); } }  // 0x0093a700
-namespace EA { namespace IO { class IStream; } }
-namespace EA { namespace IO { bool StreamWrite(::EA::IO::IStream*, void const*, unsigned int); } }  // 0x0093a9a0
-namespace EA { namespace IO { class IStream; } }
-namespace EA { namespace IO { bool ReadBytes(::EA::IO::IStream*, void*, unsigned int); } }  // 0x0093a6c0
 void* EASTL_Allocate(void*, unsigned int, unsigned int, unsigned int);  // 0x0042dee0
 
 using EA::Audio::Allocator;
@@ -54,7 +50,7 @@ extern "C" void* __cdecl memcpy(void*, const void*, size_t);
 extern const char* kAlphaNames[];                                           // 0x013f2ed0
 extern const char* kInheritNames[];                                         // 0x013f2e78 (19)
 extern const char* kParticleKeyword;                                        // 0x013f2ec8
-extern char gEmptyString[];                                                 // 0x01667bac
+extern char gEmptyString;                                                   // 0x01667bac
 extern void* g_vtbl_PaintCommandInit;                                       // 0x013f1ffc
 extern void* g_vtbl_PaintAddDescCommand;                                    // 0x013f332c
 extern void* g_vtbl_PaintCompatCommand;                                     // 0x013f2424
@@ -75,7 +71,6 @@ inline void* operator new(size_t, void* p) { return p; }
 
 inline float Sqrt(float x) { volatile float r = static_cast<float>(sqrt(x)); return r; }
 inline const float& Vec3Component(const cSPVector3& v, int index) { return (&v.x)[index]; }
-void Vector3Divide(cSPVector3* out, const cSPVector3* in, const float* scalar); // 0x00453880
 extern "C" cSPVector3* normalized_00539440(cSPVector3* out, const cSPVector3& in) throw(...);              // 0x00539440
 
 // ---- Retail ArgScript parser interface ----
@@ -101,6 +96,8 @@ struct ArgScriptParserRetail {
     virtual void Slot39(); virtual void Slot40(); virtual void Slot41();
     virtual cSPVector3 ParseVector3(const char* text);                      // slot 42 (+0xa8)
 };
+
+extern "C" float ParseRangedFloat(ArgScriptParserRetail* parser, const char* text, float lo, float hi);    // 0x00840d50
 
 struct ArgScriptCommandBase : public EA::ArgScript::cICommand {
     ArgScriptParserRetail* mParser;                                         // +0x04
@@ -128,16 +125,22 @@ class cBlockCommandT : public cCommandStateT<T, cBlockCommandBase> {
 namespace EA {
 namespace Swarm {
 extern "C" uint8_t ParseEnum(const char* value, const char** nameTable) throw(...);
-float ParseRangedFloat(ArgScriptParserRetail* parser, const char* text, float lo, float hi);
 
 // No generated header exists for cEffectsParser yet.
 class cEffectsParser : public EA::ArgScript::cCommandBase {
 public:
-    void AddDescription(EA::ArgScript::cArguments& args, const char* name, int type, int flags);            // 0x00a6fc30
-    void AddComponentDescription(int type, cSPSkinPaintParticleDescription* desc);                          // 0x00a6f9c0
 };
+
 }  // namespace Swarm
 }  // namespace EA
+
+// Definer declarations from Swarm/EffectsParser.cpp (no generated header yet).
+struct DescInstaller {
+    void InstallA(const char* name, int index, int arg);                                                     // 0x00a6f9c0
+};
+struct cEffectsParser_s00a6_f110__g7 {
+    void AddDescription(EA::ArgScript::cArguments* args, const char* name, int type, bool flag);            // 0x00a6fc30
+};
 
 struct EffectsManagerRetail {
     virtual void Slot00(); virtual void Slot01(); virtual void Slot02(); virtual void Slot03();
@@ -150,36 +153,15 @@ struct EffectsManagerRetail {
     virtual cSPSkinPaintParticleDescription* GetComponentDescription(int type, int chainId, int runtimeId); // slot 28 (+0x70)
 };
 
-void InitCommandBase(void* self);                                           // 0x0083c800 (EA::ArgScript::cCommandBase::cCommandBase)
-void __fastcall InitCommandBaseThiscall(void* self);                        // 0x0083c800
-
-// ---- Stream serialization helpers ----
-bool WriteUInt32(EA::IO::IStream*, const uint32_t*, size_t, int);           // 0x0093aa70
-bool WriteInt32(EA::IO::IStream*, const int32_t*, size_t, int);             // 0x0093aa70
-bool WriteFloat32(EA::IO::IStream*, const float*, size_t, int);             // 0x0093aa70
-bool WriteUInt16(EA::IO::IStream*, const uint16_t*, size_t, int);
-
 // ---- Vector out-of-line assignment/resize adapters over canonical eastl::vector ----
-struct UIntVectorOps : public eastl::vector<uint32_t, eastl::sp_vector_allocator> {
-    UIntVectorOps* Assign(const eastl::vector<uint32_t, eastl::sp_vector_allocator>* src); // 0x0050d4e0
+struct FloatVec {                                                           // defined in UTFSpore_Win32/instantiate.cpp
+    uint32_t* mpBegin;
+    uint32_t* mpEnd;
+    uint32_t* mpCapacity;
+    FloatVec& operator=(const FloatVec& other);                             // 0x0050d4e0
 };
 
-struct FloatVectorOps : public eastl::vector<float, eastl::sp_vector_allocator> {
-    FloatVectorOps* Assign(const eastl::vector<float, eastl::sp_vector_allocator>* src);   // 0x0050d4e0
-};
-
-struct ModifierVectorOps : public eastl::vector<nSPSkinner::cPaintVarEvalList::Modifier, eastl::sp_vector_allocator> {
-    ModifierVectorOps* Assign(const eastl::vector<nSPSkinner::cPaintVarEvalList::Modifier, eastl::sp_vector_allocator>* src); // 0x0053b210
-};
-
-struct EntryVectorOps : public eastl::vector<nSPSkinner::cPaintVarEvalList::Entry, eastl::sp_vector_allocator> {
-    EntryVectorOps* Assign(const eastl::vector<nSPSkinner::cPaintVarEvalList::Entry, eastl::sp_vector_allocator>* src); // 0x0053b5a0
-};
-
-void EvalResizeModifiers(eastl::vector<nSPSkinner::cPaintVarEvalList::Modifier, eastl::sp_vector_allocator>* vec, int n); // 0x0053b520
-void EvalResizeEntries(eastl::vector<nSPSkinner::cPaintVarEvalList::Entry, eastl::sp_vector_allocator>* vec, int n);      // 0x0053b8a0
 void EvalResizeCurveData(eastl::vector<float, eastl::sp_vector_allocator>* vec, int n);                                   // 0x004afc80
-void ResizeUIntVector(eastl::vector<uint32_t, eastl::sp_vector_allocator>* vec, unsigned n);                              // 0x004cd3c0
 
 EA::IO::IStream* ReadEvalList(EA::IO::IStream* stream, nSPSkinner::cPaintVarEvalList* list);  // 0x0053a6d0
 EA::IO::IStream* WriteEvalList(EA::IO::IStream* stream, nSPSkinner::cPaintVarEvalList* list); // 0x0053a930
@@ -190,6 +172,13 @@ extern "C" EA::IO::IStream* WriteUIntVec(EA::IO::IStream* stream, eastl::vector<
 struct ParticleDescRef : public EA::AutoRefCount<cSPSkinPaintParticleDescription> {
     ParticleDescRef* Assign(cSPSkinPaintParticleDescription* p);            // 0x0053b160
     ParticleDescRef& operator=(cSPSkinPaintParticleDescription* p) { return *Assign(p); }
+};
+
+struct BasicString {                                                       // defined in SPGonzago/InteractionAgent.cpp
+    char* mpBegin;
+    char* mpEnd;
+    char* mpCapacity;
+    BasicString* assign(const char* first, const char* last);               // 0x00454cb0
 };
 
 struct StringStorage : public eastl::basic_string<char, eastl::allocator> {
@@ -293,21 +282,19 @@ struct PaintCompatB {
     PaintCompatB* Construct();                                              // 0x0053b1f0
 };
 
-void RegisterPaintVar(EA::ArgScript::cIBlockCommand* block, const char* name, void* cmd);
-PaintCommandObject* ConstructPaintCompat(PaintCommandObject* self);         // 0x0053b1f0
+
+
+struct AppPropsFields : public EA::ArgScript::cICommand {                   // defined in UTFSpore_Win32/instantiate.cpp
+    ArgScriptParserRetail* mParser;                                         // +0x04
+    int mRefCount;                                                          // +0x08
+    EA::ArgScript::cState* mChildState;                                     // +0x0c
+    char mCommands[0x20];                                                   // +0x10
+    AppPropsFields();                                                       // 0x0083cdd0
+};
 
 namespace EA {
 namespace ArgScript {
-class PaintVarModifierBase : public cICommand {
-public:
-    ArgScriptParserRetail* mParser;                                         // +0x04
-    int mRefCount;                                                          // +0x08
-    cState* mChildState;                                                    // +0x0c
-    char mCommands[0x20];                                                   // +0x10
-    PaintVarModifierBase();                                                 // 0x0083cdd0
-};
-
-class PaintVarModifier : public PaintVarModifierBase {
+class PaintVarModifier : public ::AppPropsFields {
 public:
     int mVariableIndex;                                                     // +0x30 (0x34 total)
     PaintVarModifier();                                                     // 0x0053cca0
@@ -500,6 +487,12 @@ void cSPSkinPaintParticlealignCommand::Execute(EA::ArgScript::cArguments& args)
         brush->mFlags |= 0x40;
 }
 
+static cSPVector3* Vector3Divide(cSPVector3* out, const cSPVector3* in, const float* scalar)
+{
+    *out = *in / *scalar;
+    return out;
+}
+
 // @ 0x00539440
 extern "C" cSPVector3* normalized_00539440(cSPVector3* out, const cSPVector3& in) throw(...)
 {
@@ -602,7 +595,7 @@ void cSPSkinPaintParticleattractCommand::Execute(EA::ArgScript::cArguments& args
     if (count == 1)
         brush->mAttractStrength = 1.0f;
     else
-        brush->mAttractStrength = EA::Swarm::ParseRangedFloat(mParser, argv[1], 0.0f, 1.0f);
+        brush->mAttractStrength = ParseRangedFloat(mParser, argv[1], 0.0f, 1.0f);
     if (args.HasFlag("reverse"))
         brush->mFlags |= 0x10;
 }
@@ -637,7 +630,7 @@ void cSPSkinPaintParticlerestrictCommand::Execute(EA::ArgScript::cArguments& arg
     if (count == 1)
         brush->mAttractStrength = 1.0f;
     else
-        brush->mAttractStrength = EA::Swarm::ParseRangedFloat(mParser, argv[1], 0.0f, 1.0f);
+        brush->mAttractStrength = ParseRangedFloat(mParser, argv[1], 0.0f, 1.0f);
     if (args.HasFlag("reverse"))
         brush->mFlags |= 0x10;
 }
@@ -706,19 +699,19 @@ void SWARM_SPSkinPaintParticleAddCommands(EA::ArgScript::cIBlockCommand* blockRe
     PaintCommandObject* addCmd = static_cast<PaintCommandObject*>(
         operator new[](0x10, "ArgScript/SPSkinPaintParticleEffect", 0, 0, 0, 0));
     if (addCmd) {
-        InitCommandBase(addCmd);
+        new ((void*)addCmd) EA::ArgScript::cCommandBase();
         addCmd->mpVtbl = &g_vtbl_PaintCommandInit;
         addCmd->mpVtbl = &g_vtbl_PaintCommandInit;
         addCmd->mpVtbl = &g_vtbl_PaintAddDescCommand;
     }
-    RegisterPaintVar(blockReg, kParticleKeyword, addCmd);
+    blockReg->RegisterCommand(kParticleKeyword, (EA::ArgScript::cICommand*)addCmd);
 }
 
 // 0x00539f90: not byte-exact; the byte-exact version is the lifted one in match/slices/s00539f90/s00539f90.cpp
 cSPSkinPaintParticleEffectBlockCommand::cSPSkinPaintParticleEffectBlockCommand()
     : EA::ArgScript::cState(0x2c96c27), mCurrentModifier(0), mpEvalList(0)
 {
-    mName.mpBegin = gEmptyString;
+    mName.mpBegin = &gEmptyString;
     mName.mpEnd = mName.mpBegin;
     mName.mpCapacity = mName.mpBegin + 1;
     mpDesc = 0;
@@ -728,7 +721,7 @@ cSPSkinPaintParticleEffectBlockCommand::cSPSkinPaintParticleEffectBlockCommand()
 
 static inline void AssignString(StringStorage& dst, const char* p)
 {
-    dst.assign(p, p + strlen(p));
+    reinterpret_cast<BasicString*>(&dst)->assign(p, p + strlen(p));
 }
 
 static __forceinline void CopyInherited(cSPSkinPaintParticleDescription* dst,
@@ -763,7 +756,7 @@ void cSPSkinPaintParticleEffectBlockCommand::Parse(EA::ArgScript::cArguments& ar
 void cSPSkinPaintParticleEffectBlockCommand::SetChild(int b)
 {
     if (b == 0)
-        mState->AddComponentDescription(0x26, mpDesc.mpObject);
+        reinterpret_cast<::DescInstaller*>(mState)->InstallA((const char*)mName.mpBegin, 0x26, (int)mpDesc.mpObject);
     mpDesc = 0;
 }
 
@@ -775,7 +768,7 @@ void KeepDtor(cSPSkinPaintParticleEffectBlockCommand* p) {
 // @ 0x0053a2b0
 nSPSkinner::cPaintBrushDescription& nSPSkinner::cPaintBrushDescription::operator=(const nSPSkinner::cPaintBrushDescription& o)
 {
-    static_cast<UIntVectorOps*>(&mBrushHashes)->Assign(&o.mBrushHashes);
+    *reinterpret_cast<FloatVec*>(&mBrushHashes) = *reinterpret_cast<const FloatVec*>(&o.mBrushHashes);
     mChainId = o.mChainId;
     mFlags = o.mFlags;
     mUserColorHSV = o.mUserColorHSV;
@@ -802,9 +795,9 @@ nSPSkinner::cPaintBrushDescription& nSPSkinner::cPaintBrushDescription::operator
 // @ 0x0053a420
 __declspec(noinline) nSPSkinner::cPaintVarEvalList& nSPSkinner::cPaintVarEvalList::operator=(const nSPSkinner::cPaintVarEvalList& o)
 {
-    static_cast<ModifierVectorOps*>(&mModifiers)->Assign(&o.mModifiers);
-    static_cast<EntryVectorOps*>(&mEntries)->Assign(&o.mEntries);
-    static_cast<FloatVectorOps*>(&mCurveData)->Assign(&o.mCurveData);
+    reinterpret_cast<ModifierVector*>(&mModifiers)->Assign16(reinterpret_cast<const ModifierVector*>(&o.mModifiers));
+    reinterpret_cast<ModifierVector*>(&mEntries)->Assign20(reinterpret_cast<const ModifierVector*>(&o.mEntries));
+    *reinterpret_cast<FloatVec*>(&mCurveData) = *reinterpret_cast<const FloatVec*>(&o.mCurveData);
     return *this;
 }
 
@@ -812,7 +805,7 @@ __declspec(noinline) nSPSkinner::cPaintVarEvalList& nSPSkinner::cPaintVarEvalLis
 void cSPSkinPaintParticleAddDescCommand::AddDesc(EA::ArgScript::cArguments& args)
 {
     const char* const* argv = args.MainArguments(1);
-    mState->AddDescription(args, argv[0], 0x26, 0);
+    reinterpret_cast<::cEffectsParser_s00a6_f110__g7*>(mState)->AddDescription(&args, argv[0], 0x26, 0);
 }
 
 // @ 0x0053a4a0
@@ -855,7 +848,7 @@ EA::IO::IStream* ReadEvalList(EA::IO::IStream* stream, nSPSkinner::cPaintVarEval
 {
     int32_t count = 0;
     EA::IO::ReadInt32(stream, &count, 1, 0);
-    EvalResizeModifiers(&list->mModifiers, count);
+    reinterpret_cast<ModifierVector*>(&list->mModifiers)->Resize16((unsigned)count);
     for (int i = 0; i < count; ++i) {
         nSPSkinner::cPaintVarEvalList::Modifier& mod = list->mModifiers.mpBegin[i];
         EA::IO::ReadInt32(stream, (int*)&mod.mVec.x, 1, 0);
@@ -866,7 +859,7 @@ EA::IO::IStream* ReadEvalList(EA::IO::IStream* stream, nSPSkinner::cPaintVarEval
         EA::IO::ReadUint16(stream, &mod.mCurveBegin, 1, 0);
     }
     EA::IO::ReadInt32(stream, &count, 1, 0);
-    EvalResizeEntries(&list->mEntries, count);
+    reinterpret_cast<ModifierVector*>(&list->mEntries)->Resize20((unsigned)count);
     for (int i = 0; i < count; ++i) {
         nSPSkinner::cPaintVarEvalList::Entry& entry = list->mEntries.mpBegin[i];
         EA::IO::ReadInt32(stream, (int*)&entry.mRangeMin, 1, 0);
@@ -889,33 +882,33 @@ EA::IO::IStream* ReadEvalList(EA::IO::IStream* stream, nSPSkinner::cPaintVarEval
 EA::IO::IStream* WriteEvalList(EA::IO::IStream* stream, nSPSkinner::cPaintVarEvalList* list)
 {
     uint32_t count = static_cast<uint32_t>(list->mModifiers.mpEnd - list->mModifiers.mpBegin);
-    WriteUInt32(stream, &count, 1, 0);
+    EA::IO::WriteUint32(stream, &count, 1, 0);
     for (uint32_t i = 0; i < count; ++i) {
         const nSPSkinner::cPaintVarEvalList::Modifier& mod = list->mModifiers.mpBegin[i];
-        WriteFloat32(stream, &mod.mVec.x, 1, 0);
-        WriteFloat32(stream, &mod.mVec.y, 1, 0);
-        WriteFloat32(stream, &mod.mVec.z, 1, 0);
+        EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&mod.mVec.x), 1, 0);
+        EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&mod.mVec.y), 1, 0);
+        EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&mod.mVec.z), 1, 0);
         EA::IO::StreamWrite(stream, &mod.mModType, 1);
         EA::IO::StreamWrite(stream, &mod.mVariable, 1);
-        WriteUInt16(stream, &mod.mCurveBegin, 1, 0);
+        EA::IO::WriteUint16(stream, reinterpret_cast<const uint16_t*>(&mod.mCurveBegin), 1, 0);
     }
     count = static_cast<uint32_t>(list->mEntries.mpEnd - list->mEntries.mpBegin);
-    WriteUInt32(stream, &count, 1, 0);
+    EA::IO::WriteUint32(stream, &count, 1, 0);
     for (uint32_t i = 0; i < count; ++i) {
         const nSPSkinner::cPaintVarEvalList::Entry& entry = list->mEntries.mpBegin[i];
-        WriteFloat32(stream, &entry.mRangeMin, 1, 0);
-        WriteFloat32(stream, &entry.mRangeMax, 1, 0);
-        WriteFloat32(stream, &entry.mValueMin, 1, 0);
-        WriteFloat32(stream, &entry.mValueMax, 1, 0);
+        EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&entry.mRangeMin), 1, 0);
+        EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&entry.mRangeMax), 1, 0);
+        EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&entry.mValueMin), 1, 0);
+        EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&entry.mValueMax), 1, 0);
         EA::IO::StreamWrite(stream, &entry.mVariable, 1);
         EA::IO::StreamWrite(stream, &entry.mVarModIdx, 1);
         EA::IO::StreamWrite(stream, &entry.mApplyMode, 1);
         EA::IO::StreamWrite(stream, &entry.mEdgeMode, 1);
     }
     count = static_cast<uint32_t>(list->mCurveData.mpEnd - list->mCurveData.mpBegin);
-    WriteUInt32(stream, &count, 1, 0);
+    EA::IO::WriteUint32(stream, &count, 1, 0);
     for (uint32_t i = 0; i < count; ++i)
-        WriteFloat32(stream, &list->mCurveData.mpBegin[i], 1, 0);
+        EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&list->mCurveData.mpBegin[i]), 1, 0);
     return stream;
 }
 
@@ -949,8 +942,8 @@ void ReadParticleDescription(EA::IO::IStream* stream, cSPSkinPaintParticleDescri
 void WriteParticleDescription(EA::IO::IStream* stream, cSPSkinPaintParticleDescription* desc)
 {
     WriteUIntVec(stream, &desc->mBrushHashes);
-    WriteInt32(stream, &desc->mChainId, 1, 0);
-    WriteUInt32(stream, &desc->mFlags, 1, 0);
+    EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&desc->mChainId), 1, 0);
+    EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&desc->mFlags), 1, 0);
     stream->Write(&desc->mUserColorHSV, sizeof(desc->mUserColorHSV));
     EA::IO::StreamWrite(stream, &desc->mUserColorIndex, 1);
     EA::IO::StreamWrite(stream, &desc->mAlignment, 1);
@@ -959,12 +952,12 @@ void WriteParticleDescription(EA::IO::IStream* stream, cSPSkinPaintParticleDescr
     stream->Write(&desc->mAlignTarget, sizeof(desc->mAlignTarget));
     stream->Write(&desc->mInitialDirTarget, sizeof(desc->mInitialDirTarget));
     stream->Write(&desc->mAttractTarget, sizeof(desc->mAttractTarget));
-    WriteFloat32(stream, &desc->mAttractStrength, 1, 0);
-    WriteFloat32(stream, &desc->mDelayMin, 1, 0);
-    WriteFloat32(stream, &desc->mDelayMax, 1, 0);
-    WriteFloat32(stream, &desc->mLifeMin, 1, 0);
-    WriteFloat32(stream, &desc->mLifeMax, 1, 0);
-    WriteUInt32(stream, &desc->mInheritMask, 1, 0);
+    EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&desc->mAttractStrength), 1, 0);
+    EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&desc->mDelayMin), 1, 0);
+    EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&desc->mDelayMax), 1, 0);
+    EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&desc->mLifeMin), 1, 0);
+    EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&desc->mLifeMax), 1, 0);
+    EA::IO::WriteUint32(stream, reinterpret_cast<const uint32_t*>(&desc->mInheritMask), 1, 0);
     WriteEvalList(stream, &desc->mEvalList);
     EA::IO::StreamWrite(stream, &desc->mDiffuseBlend, 1);
     EA::IO::StreamWrite(stream, &desc->mSpecularBlend, 1);
@@ -988,7 +981,7 @@ ParticleDescRef* ParticleDescRef::Assign(cSPSkinPaintParticleDescription* p)
 // @ 0x0053b1c0
 PaintCompatA* PaintCompatA::ConstructDouble()
 {
-    InitCommandBaseThiscall(this);
+    new ((void*)this) EA::ArgScript::cCommandBase();
     mpVtbl = &g_vtbl_PaintCompatCommand;
     mpVtbl = &g_vtbl_PaintCompatCommand;
     return this;
@@ -997,7 +990,7 @@ PaintCompatA* PaintCompatA::ConstructDouble()
 // @ 0x0053b1f0
 PaintCompatB* PaintCompatB::Construct()
 {
-    InitCommandBaseThiscall(this);
+    new ((void*)this) EA::ArgScript::cCommandBase();
     mpVtbl = &g_vtbl_PaintCompatCommand;
     return this;
 }
@@ -1049,12 +1042,12 @@ void RegisterPaintEvalCommands(EA::ArgScript::cIBlockCommand* cmds)
     for (int i = 0; i < 0x13; ++i) {
         PaintCommandObject* mem = static_cast<PaintCommandObject*>(
             operator new[](0x14, "ArgScript/PaintVariable", 0, 0, 0, 0));
-        PaintCommandObject* cmd = mem ? ConstructPaintCompat(mem) : 0;
+        PaintCommandObject* cmd = mem ? reinterpret_cast<PaintCommandObject*>(reinterpret_cast<PaintCompatB*>(mem)->Construct()) : 0;
         if (cmd) {
             cmd->mpVtbl = &g_vtbl_PaintVariableCommand;
             cmd->mVariableIndex = i;
         }
-        RegisterPaintVar(cmds, kInheritNames[i], cmd);
+        cmds->RegisterCommand(kInheritNames[i], (EA::ArgScript::cICommand*)cmd);
     }
     PaintCommandObject* mod = static_cast<PaintCommandObject*>(
         operator new[](0x34, "ArgScript/PaintVarModifier", 0, 0, 0, 0));
@@ -1062,7 +1055,7 @@ void RegisterPaintEvalCommands(EA::ArgScript::cIBlockCommand* cmds)
         new (mod) EA::ArgScript::PaintVarModifier();
         mod->mpVtbl = &g_vtbl_PaintVarModifierCommand;
     }
-    RegisterPaintVar(cmds, "modifier", mod);
+    cmds->RegisterCommand("modifier", (EA::ArgScript::cICommand*)mod);
 
     static const struct { const char* name; int var; } extras[] = {
         { "rotate", 2 }, { "varyHue", 7 }, { "varySat", 8 }, { "varyVal", 9 },
@@ -1070,27 +1063,27 @@ void RegisterPaintEvalCommands(EA::ArgScript::cIBlockCommand* cmds)
     for (int i = 0; i < 4; ++i) {
         PaintCommandObject* mem = static_cast<PaintCommandObject*>(
             operator new[](0x14, "ArgScript/PaintVariable", 0, 0, 0, 0));
-        PaintCommandObject* cmd = mem ? ConstructPaintCompat(mem) : 0;
+        PaintCommandObject* cmd = mem ? reinterpret_cast<PaintCommandObject*>(reinterpret_cast<PaintCompatB*>(mem)->Construct()) : 0;
         if (cmd) {
             cmd->mpVtbl = &g_vtbl_PaintVariableCommand;
             cmd->mVariableIndex = extras[i].var;
         }
-        RegisterPaintVar(cmds, extras[i].name, cmd);
+        cmds->RegisterCommand(extras[i].name, (EA::ArgScript::cICommand*)cmd);
     }
     PaintCommandObject* cmpNormal = static_cast<PaintCommandObject*>(
         operator new[](0x10, "ArgScript/PaintCompat", 0, 0, 0, 0));
     if (cmpNormal) {
-        ConstructPaintCompat(cmpNormal);
+        reinterpret_cast<PaintCompatB*>(cmpNormal)->Construct();
         cmpNormal->mpVtbl = &g_vtbl_CompareNormalCommand;
     }
-    RegisterPaintVar(cmds, "compareNormal", cmpNormal);
+    cmds->RegisterCommand("compareNormal", (EA::ArgScript::cICommand*)cmpNormal);
     PaintCommandObject* cmpPos = static_cast<PaintCommandObject*>(
         operator new[](0x10, "ArgScript/PaintCompat", 0, 0, 0, 0));
     if (cmpPos) {
-        ConstructPaintCompat(cmpPos);
+        reinterpret_cast<PaintCompatB*>(cmpPos)->Construct();
         cmpPos->mpVtbl = &g_vtbl_ComparePositionCommand;
     }
-    RegisterPaintVar(cmds, "comparePosition", cmpPos);
+    cmds->RegisterCommand("comparePosition", (EA::ArgScript::cICommand*)cmpPos);
 }
 
 // 0x0053bc90: not byte-exact; the byte-exact version is the lifted one in match/slices/s0053bc90/s0053bc90.cpp
@@ -1098,7 +1091,7 @@ EA::IO::IStream* ReadUIntVec(EA::IO::IStream* stream, eastl::vector<uint32_t, ea
 {
     uint32_t count = 0;
     EA::IO::ReadInt32(stream, (int*)&count, 1, 0);
-    ResizeUIntVector(vec, count);
+    reinterpret_cast<eastl::vector_s004c_d1b0<void*>*>(vec)->resize(count);
     for (uint32_t i = 0; i < count; ++i)
         EA::IO::ReadInt32(stream, (int*)&vec->mpBegin[i], 1, 0);
     return stream;
@@ -1111,7 +1104,7 @@ extern "C" EA::IO::IStream* WriteUIntVec(EA::IO::IStream* stream, eastl::vector<
     uint32_t index;
     {
         uint32_t copy = count;
-        WriteUInt32(stream, &copy, 1, 0);
+        EA::IO::WriteUint32(stream, &copy, 1, 0);
     }
     for (index = 0; index < count; ++index) {
         uint32_t value;
@@ -1119,7 +1112,7 @@ extern "C" EA::IO::IStream* WriteUIntVec(EA::IO::IStream* stream, eastl::vector<
             uint32_t element = vec->mpBegin[index];
             value = element;
         }
-        WriteUInt32(stream, &value, 1, 0);
+        EA::IO::WriteUint32(stream, &value, 1, 0);
     }
     return stream;
 }

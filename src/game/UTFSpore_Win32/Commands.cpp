@@ -15,6 +15,7 @@
 #include "EA/ArgScript/cError.h"
 #include "EA/ArgScript/cOptionsSpec.h"
 void operator delete[](void*);  // 0x00f47380
+namespace EA { namespace ArgScript { inline cICommand::cICommand() {} } }
 
 // unnamed retail callees and globals (address in the comment)
 extern "C" unsigned __cdecl strlen(const char*);
@@ -25,13 +26,6 @@ extern void* vtbl_SPSkinPaintDistributeParticles[];
 // ---- items of slice s0083b810 begin (TODO(rewrite): local stubs, replace by canonical classes)
 extern void* vtbl_SPSkinPaintClear[];
 extern void* vtbl_SPSkinPaintDistributeParticles[];
-struct cCommandBase {
-    void** vtbl;        // +0x00
-    void*  mParser;     // +0x04
-    int    mRefCount;   // +0x08
-    cCommandBase();     // 0x0083c800 (SPSkinPaintClear ctor)
-    int Release();      // 0x0083c760
-};
 struct cBlockCommandBase {
     void** vtbl; void* mParser; int mRefCount;
     int Release();      // 0x0083c7a0
@@ -107,11 +101,11 @@ struct S_0083c750 { int v; void f(); };
 void S_0083c750::f() { v = (int)g_0141b5ac; }
 
 // @ 0x0083c760
-int cCommandBase::Release()
+int EA::ArgScript::cCommandBase::Release()
 {
     int n = --mRefCount;
     if (mRefCount == 0) {
-        ((void(__thiscall*)(void*, int))vtbl[0x14 / 4])(this, 1);
+        ((void(__thiscall*)(void*, int))(*(void***)this)[0x14 / 4])(this, 1);
         n = 0;
     }
     return n;
@@ -140,12 +134,14 @@ int cMetaCommandBase::Release()
 }
 
 // @ 0x0083c800
+namespace EA { namespace ArgScript {
 cCommandBase::cCommandBase()
 {
-    vtbl = vtbl_SPSkinPaintClear;
+    *(void**)this = (void*)vtbl_SPSkinPaintClear;
     mParser = 0;
     mRefCount = 0;
 }
+} }
 
 // @ 0x0083c840
 cMetaCommandBase::cMetaCommandBase()
